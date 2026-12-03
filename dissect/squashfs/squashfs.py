@@ -464,6 +464,7 @@ class FileStream(RunlistStream):
                 result.append(self.fs._read_fragment(self.fragment, self.fragment_offset, run_block_count))
                 offset += run_block_count
                 length -= run_block_count
+                run_idx += 1
             else:
                 run_pos = offset - run_idx * self.block_size
                 run_remaining = self.block_size - run_pos
