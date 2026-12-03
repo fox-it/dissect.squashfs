@@ -93,3 +93,16 @@ def test_squashfs_unsupported_bigendian_3_0() -> None:
 
     with pytest.raises(NotImplementedError, match=r"Unsupported squashfs pre-4.0 big-endian filesystem"):
         SquashFS(BytesIO(buf))
+
+
+@pytest.mark.parametrize("sqfs", ["lz4_4k_sqfs", "lzo_4k_sqfs"])
+def test_squashfs_metadata_small_block_size(sqfs: str, request: pytest.FixtureRequest) -> None:
+    """Test that metadata blocks, which hold up to 8 KiB, decompress on filesystems with a smaller block size."""
+    sqfs = SquashFS(request.getfixturevalue(sqfs))
+    assert sqfs.block_size == 4096
+
+    entries = sqfs.get("dir").listdir()
+    assert sorted(entries.keys()) == [f"d{i:04d}" for i in range(138)]
+
+    for i in range(138):
+        assert sqfs.get(f"dir/d{i:04d}/x").open().read() == f"{i}\n".encode()

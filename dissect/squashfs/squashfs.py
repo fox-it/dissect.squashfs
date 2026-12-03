@@ -146,14 +146,16 @@ class SquashFS:
             # Data block
             compressed = length & c_squashfs.SQUASHFS_COMPRESSED_BIT_BLOCK == 0
             length = length & ~c_squashfs.SQUASHFS_COMPRESSED_BIT_BLOCK
+            expected = self.block_size
         else:
-            # Metadata block
+            # Metadata block, always at most SQUASHFS_METADATA_SIZE bytes regardless of the block size
             self.fh.seek(block)
             length = c_squashfs.uint16(self.fh)
 
             compressed = length & c_squashfs.SQUASHFS_COMPRESSED_BIT == 0
             length = length & ~c_squashfs.SQUASHFS_COMPRESSED_BIT
             block += 2
+            expected = c_squashfs.SQUASHFS_METADATA_SIZE
 
         self.fh.seek(block)
         data = self.fh.read(length)
@@ -164,7 +166,7 @@ class SquashFS:
         if self._compression is None:
             raise RuntimeError(f"Tried to read compressed block {block} but no compression initialized")
 
-        return block + length, self._compression.decompress(data, self.block_size)
+        return block + length, self._compression.decompress(data, expected)
 
     def _read_fragment(self, fragment: int, offset: int, length: int) -> bytes:
         entry = self._lookup_fragment(fragment)

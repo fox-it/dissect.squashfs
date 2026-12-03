@@ -57,3 +57,18 @@ def xz_sqfs() -> Iterator[BinaryIO]:
 @pytest.fixture
 def zstd_sqfs() -> Iterator[BinaryIO]:
     yield from open_file("_data/zstd.sqfs")
+
+
+# Made with mksquashfs 4.6.1 from a directory "dir" holding 138 directories d0000 to d0137, each with a file "x"
+# containing its number and a newline:
+# mksquashfs <src> <out> -comp lz4 -b 4K -noappend -processors 1 -mkfs-time 0 -all-time 0 -all-root -no-xattrs
+# The inode table is larger than the 4 KiB block size, gzipped with gzip -9n.
+@pytest.fixture
+def lz4_4k_sqfs() -> Iterator[BinaryIO]:
+    yield from open_file_gz("_data/lz4-4k.sqfs.gz")
+
+
+# Same source and options as lz4-4k.sqfs.gz, with -comp lzo
+@pytest.fixture
+def lzo_4k_sqfs() -> Iterator[BinaryIO]:
+    yield from open_file_gz("_data/lzo-4k.sqfs.gz")
