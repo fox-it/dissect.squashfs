@@ -57,3 +57,12 @@ def xz_sqfs() -> Iterator[BinaryIO]:
 @pytest.fixture
 def zstd_sqfs() -> Iterator[BinaryIO]:
     yield from open_file("_data/zstd.sqfs")
+
+
+# Made with mksquashfs 4.6.1 from a small tree with a hard link (file and dir/hardlink), a symlink and an empty
+# directory, without an export table:
+# mksquashfs <src> <out> -comp gzip -no-exports -noappend -processors 1 -mkfs-time 0 -all-time 0 -all-root -no-xattrs
+# Gzipped with gzip -9n.
+@pytest.fixture
+def no_exports_sqfs() -> Iterator[BinaryIO]:
+    yield from open_file_gz("_data/no-exports.sqfs.gz")
