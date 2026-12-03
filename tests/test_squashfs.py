@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from io import BytesIO
+from typing import BinaryIO
 
 import pytest
 
@@ -93,3 +94,33 @@ def test_squashfs_unsupported_bigendian_3_0() -> None:
 
     with pytest.raises(NotImplementedError, match=r"Unsupported squashfs pre-4.0 big-endian filesystem"):
         SquashFS(BytesIO(buf))
+
+
+def test_squashfs_iter_inodes_no_exports(no_exports_sqfs: BinaryIO) -> None:
+    """Test that inodes can be iterated and looked up on a filesystem without an export table."""
+    sqfs = SquashFS(no_exports_sqfs)
+    assert not sqfs.lookup_table
+    assert sqfs.sb.inodes == 8
+
+    # Inode numbers as read from the lookup table of the same tree built with an export table
+    expected = {
+        1: "dir",
+        2: "dir/file2",
+        3: "file",
+        4: "dir/sub",
+        5: "dir/sub/file3",
+        6: "empty",
+        7: "symlink",
+        8: "/",
+    }
+
+    inodes = list(sqfs.iter_inodes())
+    assert [inode.inode_number for inode in inodes] == list(range(1, 9))
+    for inode in inodes:
+        entry = sqfs.get(expected[inode.inode_number])
+        assert (inode.block, inode.offset) == (entry.block, entry.offset)
+        assert inode.header.inode_number == inode.inode_number
+
+    assert sqfs.get("dir/hardlink").inode_number == 3
+    assert sqfs._lookup_inode(3).open().read() == b"one\n"
+    assert sqfs._lookup_inode(7).link == "dir/file2"

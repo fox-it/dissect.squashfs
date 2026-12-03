@@ -179,9 +179,34 @@ class SquashFS:
     def _lookup_inode(self, inode_number: int) -> INode:
         if inode_number <= 0 or inode_number > self.sb.inodes:
             raise IndexError(f"inode number out of bounds (1, {self.sb.inodes}): {inode_number}")
+
+        if not self.lookup_table:
+            # Filesystems made without an export table (mksquashfs -no-exports) have no lookup table
+            if inode_number not in self._inode_refs:
+                raise IndexError(f"inode number not found in directory tree: {inode_number}")
+            return self.get(self._inode_refs[inode_number])
+
         block, offset = divmod((inode_number - 1) * 8, c_squashfs.SQUASHFS_METADATA_SIZE)
         _, _, data = self._read_metadata(self.lookup_table[block], offset, 8)
         return self.get(struct.unpack("<Q", data)[0])
+
+    @cached_property
+    def _inode_refs(self) -> dict[int, int]:
+        """Map inode numbers to inode references by walking the directory tree.
+
+        Every inode is referenced from a directory entry or is the root inode. Hard links share an inode
+        number and inode reference, so each inode is only recorded once.
+        """
+        refs = {self.root.inode_number: self.sb.root_inode}
+        stack = [self.root]
+        while stack:
+            for entry in stack.pop().iterdir():
+                if entry.inode_number in refs:
+                    continue
+                refs[entry.inode_number] = (entry.block << 16) | entry.offset
+                if entry.is_dir():
+                    stack.append(entry)
+        return refs
 
     def _lookup_fragment(self, fragment: int) -> c_squashfs.squashfs_fragment_entry:
         fragment_offset = fragment * len(c_squashfs.squashfs_fragment_entry)
