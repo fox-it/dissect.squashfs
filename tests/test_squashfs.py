@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from io import BytesIO
+from typing import BinaryIO
+from unittest.mock import patch
 
 import pytest
 
@@ -93,3 +95,19 @@ def test_squashfs_unsupported_bigendian_3_0() -> None:
 
     with pytest.raises(NotImplementedError, match=r"Unsupported squashfs pre-4.0 big-endian filesystem"):
         SquashFS(BytesIO(buf))
+
+
+def test_squashfs_fragment_read_once(gzip_sqfs: BinaryIO) -> None:
+    """Test that a file whose data is only a fragment tail reads the fragment once."""
+    sqfs = SquashFS(gzip_sqfs)
+    inode = sqfs.get("small-file")
+    assert inode.block_list == [(None, 9)]
+
+    with patch.object(sqfs, "_read_fragment", wraps=sqfs._read_fragment) as mock_read_fragment:
+        fh = inode.open()
+        assert fh._read(0, sqfs.block_size) == b"contents\n"
+        assert mock_read_fragment.call_count == 1
+
+        fh.seek(0)
+        assert fh.read() == b"contents\n"
+        assert mock_read_fragment.call_count == 2
